@@ -15,7 +15,7 @@ namespace FaceCam
     {
         public const string PluginGuid = "com.slopgaming.facecam";
         public const string PluginName = "FaceCam";
-        public const string PluginVersion = "1.3.2";
+        public const string PluginVersion = "1.3.3";
 
         public enum Corner { TopLeft, TopRight, BottomLeft, BottomRight }
 
@@ -193,6 +193,8 @@ namespace FaceCam
             if (hudRoot != null) hudRoot.gameObject.SetActive(false);
         }
 
+        private readonly List<DEN_RatKing> ratKings = new List<DEN_RatKing>();
+
         private bool FindClosestThreat(ENT_Player player, Vector3 eye, out Threat best)
         {
             Threat closest = default;
@@ -248,30 +250,28 @@ namespace FaceCam
                 }
             }
 
-            if (trackRatKing.Value && DEN_RatKing.activeRatKings != null)
+            if ((trackRatKing.Value || trackRemains.Value) && GameEntity.entities != null)
             {
-                List<DEN_RatKing> kings = DEN_RatKing.activeRatKings;
-                for (int i = 0; i < kings.Count; i++)
-                {
-                    DEN_RatKing king = kings[i];
-                    if (king == null || !king.isActiveAndEnabled) continue;
-                    Consider(kings.Count > 1 ? $"Rat King #{i + 1}" : "Rat King", king.transform.position);
-                }
-            }
-
-            if (trackRemains.Value && GameEntity.entities != null)
-            {
-                // Remains have no registry of their own; the game finds them by scanning all entities too.
+                // Remains have no registry of their own (the game scans all entities too), and the Rat King's list
+                // moved into private per-run data, so both are found by scanning the entity list.
                 List<GameEntity> entities = GameEntity.entities;
+                ratKings.Clear();
                 for (int i = 0; i < entities.Count; i++)
                 {
-                    if (!(entities[i] is DEN_Remains_Active remains) || remains == null) continue;
+                    if (trackRatKing.Value && entities[i] is DEN_RatKing king && king != null && king.isActiveAndEnabled)
+                    {
+                        ratKings.Add(king);
+                        continue;
+                    }
+                    if (!trackRemains.Value || !(entities[i] is DEN_Remains_Active remains) || remains == null) continue;
                     if (!remains.active || !remains.isActiveAndEnabled) continue;
                     Vector3 point = remains.capsuleCollider != null
                         ? remains.capsuleCollider.bounds.center
                         : remains.transform.position;
                     Consider("Remains", point);
                 }
+                for (int i = 0; i < ratKings.Count; i++)
+                    Consider(ratKings.Count > 1 ? $"Rat King #{i + 1}" : "Rat King", ratKings[i].transform.position);
             }
 
             best = closest;
